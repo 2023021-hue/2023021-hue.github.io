@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>피라미드 솔리테어</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a202c;
+            color: #e2e8f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .game-container {
+            position: relative; /* 자식 요소의 absolute 위치를 위한 기준 */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            max-width: 1200px;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        
+        .game-area {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            height: 100%;
+            max-height: 800px;
+        }
+
+        .card {
+            width: 60px;
+            height: 90px;
+            background-color: white;
+            border-radius: 8px;
+            border: 1px solid #718096;
+            position: absolute;
+            font-weight: bold;
+            font-size: 1.25rem;
+            color: #1a202c;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.5s, top 0.5s, left 0.5s, box-shadow 0.2s, opacity 0.5s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .card.facedown {
+            background-color: #4a5568;
+            border-color: #a0aec0;
+            color: #e2e8f0;
+            cursor: default;
+        }
+        
+        .card.highlighted {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.7);
+        }
+
+        .card.removed {
+            opacity: 0;
+            transform: translateY(-50px);
+            pointer-events: none;
+        }
+
+        .card-value-display {
+            position: absolute;
+            top: 5px;
+            left: 5px;
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+        
+        .card-suit-display {
+            position: absolute;
+            bottom: 5px;
+            right: 5px;
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+
+        .card[data-suit="♥"],
+        .card[data-suit="♦"] {
+            color: #e53e3e;
+        }
+        
+        .card[data-suit="♠"],
+        .card[data-suit="♣"] {
+            color: #1a202c;
+        }
+
+        .control-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 15px;
+        }
+
+        .control-panel button {
+            padding: 10px 20px;
+            background-color: #4c51bf;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.2s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        .control-panel button:hover {
+            background-color: #3f479a;
+            transform: translateY(-2px);
+        }
+
+        .status-message {
+            margin-top: 20px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-align: center;
+            color: #68d391;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.8);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background-color: #2d3748;
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+        }
+
+        .modal-content h2 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .modal-content p {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+        }
+
+        .modal-content button {
+            padding: 10px 20px;
+            background-color: #4c51bf;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .modal-content button:hover {
+            background-color: #3f479a;
+        }
+
+        @keyframes glow {
+            0% { box-shadow: 0 0 5px rgba(255, 255, 255, 0.5); }
+            50% { box-shadow: 0 0 20px rgba(255, 255, 255, 1); }
+            100% { box-shadow: 0 0 5px rgba(255, 255, 255, 0.5); }
+        }
+
+        .card.glow {
+            animation: glow 1.5s infinite;
+        }
+        
+        #high-score-display {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #ecc94b; /* 노란색으로 강조 */
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1 class="text-3xl font-bold mb-4">피라미드 솔리테어</h1>
+        <div id="high-score-display">제작자 최고점 : 955점</div>
+        <div id="score-display" class="text-xl font-bold mb-2">점수: 0</div>
+        <div id="game-area" class="game-area"></div>
+        <div id="control-panel" class="control-panel">
+            <div id="redeal-info" class="text-lg font-semibold mb-2"></div>
+            <div class="button-group">
+                <button id="reset-button">다시 시작</button>
+                <button id="hint-button">힌트</button>
+            </div>
+        </div>
+        <div id="status-message" class="status-message"></div>
+    </div>
+    
+    <div id="win-modal" class="modal">
+        <div class="modal-content">
+            <h2 class="text-green-400">성공!</h2>
+            <p>피라미드를 모두 제거했습니다.<br>당신의 점수는 <span id="final-score-display" class="font-bold text-yellow-300"></span>점입니다.</p>
+            <p>다시 플레이하시겠습니까?</p>
+            <button id="modal-new-game-button">새 게임</button>
+        </div>
+    </div>
+
+    <div id="lose-modal" class="modal">
+        <div class="modal-content">
+            <h2 class="text-red-400">게임 오버</h2>
+            <p id="lose-message">더 이상 움직일 수 없습니다. 다시 플레이하시겠습니까?</p>
+            <button id="modal-restart-button">다시 시작</button>
+        </div>
+    </div>
+
+    <div id="rule-modal" class="modal">
+        <div class="modal-content">
+            <h2 class="text-yellow-400">규칙 안내</h2>
+            <p class="text-left leading-relaxed">
+                피라미드 솔리테어는 두 장의 카드 합이 13이 되도록 맞추어 제거하는 게임입니다.
+            </p>
+            <ul class="text-left list-disc list-inside mb-4 leading-relaxed">
+                <li>알파벳 카드의 값은 다음과 같습니다: A=1, J=11, Q=12, K=13.</li>
+                <li>카드의 합이 13이 되는 두 장을 선택하세요.</li>
+                <li>킹(K) 카드는 단독으로 제거할 수 있습니다.</li>
+                <li>피라미드에 있는 카드는 아래를 가리고 있는 카드가 없을 때만 제거할 수 있습니다.</li>
+                <li>더 이상 제거할 카드가 없으면, 왼쪽 더미(스톡)의 카드를 한 장 뽑을 수 있습니다.</li>
+            </ul>
+            <button id="modal-ok-button">확인</button>
+        </div>
+    </div>
+
+    <script>
+        const suits = ['♠', '♣', '♥', '♦'];
+        const values = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+        
+        let deck = [];
+        let pyramid = [];
+        let stock = [];
+        let waste = [];
+        let selectedCards = [];
+        let redealCount = 0;
+        let score = 0;
+        let hintedCards = []; // 힌트 카드를 저장할 배열
+        const MAX_REDEALS = 3;
+
+        const gameArea = document.getElementById('game-area');
+        const resetButton = document.getElementById('reset-button');
+        const hintButton = document.getElementById('hint-button');
+        const statusMessage = document.getElementById('status-message');
+        const winModal = document.getElementById('win-modal');
+        const loseModal = document.getElementById('lose-modal');
+        const ruleModal = document.getElementById('rule-modal');
+        const modalNewGameButton = document.getElementById('modal-new-game-button');
+        const modalRestartButton = document.getElementById('modal-restart-button');
+        const modalOkButton = document.getElementById('modal-ok-button');
+        const redealInfo = document.getElementById('redeal-info');
+        const scoreDisplay = document.getElementById('score-display');
+        const finalScoreDisplay = document.getElementById('final-score-display');
+        const loseMessage = document.getElementById('lose-message');
+
+        function createDeck() {
+            deck = [];
+            for (const suit of suits) {
+                for (const value of values) {
+                    deck.push({
+                        suit,
+                        value,
+                        numericalValue: getNumericalValue(value),
+                        isFaceUp: false,
+                        pyramidIndex: null,
+                        stockIndex: null,
+                    });
+                }
+            }
+        }
+
+        function getNumericalValue(value) {
+            if (value === 'A') return 1;
+            if (value === 'J') return 11;
+            if (value === 'Q') return 12;
+            if (value === 'K') return 13;
+            return parseInt(value, 10);
+        }
+
+        function shuffleDeck() {
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+        }
+
+        function dealCards() {
+            pyramid = [];
+            stock = [];
+            waste = [];
+            
+            // 피라미드
+            let cardIndex = 0;
+            for (let row = 0; row < 7; row++) {
+                pyramid[row] = [];
+                for (let i = 0; i <= row; i++) {
+                    const card = deck[cardIndex];
+                    card.pyramidIndex = { row, col: i };
+                    card.isFaceUp = false;
+                    pyramid[row].push(card);
+                    cardIndex++;
+                }
+            }
+
+            // 나머지 카드는 스톡으로
+            for (let i = cardIndex; i < deck.length; i++) {
+                stock.push(deck[i]);
+            }
+        }
+
+        function canRemoveCard(card) {
+            // 카드가 피라미드에 없거나 맨 아래 줄에 있으면 항상 제거 가능
+            if (!card.pyramidIndex || card.pyramidIndex.row === 6) {
+                return true;
+            }
+            
+            const { row, col } = card.pyramidIndex;
+            
+            // 아래에 있는 자식 카드가 모두 제거되어야(null) 제거 가능
+            const leftChild = pyramid[row + 1]?.[col];
+            const rightChild = pyramid[row + 1]?.[col + 1];
+
+            return leftChild === null && rightChild === null;
+        }
+
+        function renderCards() {
+            gameArea.innerHTML = '';
+            
+            // 피라미드 렌더링
+            const cardWidth = 60;
+            const cardHeight = 90;
+            const horizontalGap = 10;
+            
+            pyramid.forEach((row, rowIndex) => {
+                const rowWidth = (row.length * cardWidth) + ((row.length - 1) * horizontalGap);
+                const rowStartX = (gameArea.clientWidth - rowWidth) / 2;
+                
+                row.forEach((card, colIndex) => {
+                    if (card) { // 카드 객체가 존재하는지 확인하는 null 체크
+                        const cardElement = createCardElement(card);
+                        cardElement.id = `${rowIndex}-${colIndex}`;
+                        cardElement.style.zIndex = rowIndex;
+                        cardElement.style.left = `${rowStartX + (colIndex * (cardWidth + horizontalGap))}px`;
+                        // 피라미드의 세로 간격을 줄입니다.
+                        cardElement.style.top = `${rowIndex * (cardHeight * 0.5)}px`;
+                        
+                        // 카드를 제거할 수 있는지 여부에 따라 isFaceUp 설정
+                        card.isFaceUp = canRemoveCard(card);
+
+                        if (card.isFaceUp) {
+                            cardElement.classList.remove('facedown');
+                        } else {
+                            cardElement.classList.add('facedown');
+                        }
+                        
+                        gameArea.appendChild(cardElement);
+                    }
+                });
+            });
+
+            // 스톡과 웨이스트 렌더링 위치 조정 (고정된 위치 사용)
+            const cardGap = 20;
+            const centerX = gameArea.clientWidth / 2;
+            const stockX = centerX - cardGap / 2 - cardWidth;
+            const wasteX = centerX + cardGap / 2;
+            
+            const stockCardElement = document.createElement('div');
+            stockCardElement.classList.add('card');
+            stockCardElement.classList.add('facedown');
+            stockCardElement.style.left = `${stockX}px`;
+            stockCardElement.style.bottom = `10px`; // 하단으로부터 고정
+            stockCardElement.style.zIndex = 100;
+            stockCardElement.textContent = stock.length > 0 ? stock.length : '';
+            stockCardElement.id = 'stock-card';
+            gameArea.appendChild(stockCardElement);
+
+            if (waste.length > 0) {
+                const wasteCard = waste[waste.length - 1];
+                const wasteCardElement = createCardElement(wasteCard);
+                wasteCardElement.id = 'waste-card';
+                wasteCardElement.style.left = `${wasteX}px`;
+                wasteCardElement.style.bottom = `10px`; // 하단으로부터 고정
+                wasteCardElement.style.zIndex = 101;
+                gameArea.appendChild(wasteCardElement);
+            }
+            
+            checkGameOver();
+        }
+
+        function createCardElement(card) {
+            const cardElement = document.createElement('div');
+            cardElement.classList.add('card');
+            cardElement.dataset.value = card.numericalValue;
+            cardElement.dataset.suit = card.suit;
+            cardElement.innerHTML = `
+                <span class="card-value-display">${card.value}</span>
+                <span class="card-suit-display">${card.suit}</span>
+            `;
+            return cardElement;
+        }
+
+        function hasValidMoves() {
+            // 제거 가능한 피라미드 카드와 웨이스트 카드를 모두 모읍니다.
+            const removableCards = pyramid.flat().filter(card => card && canRemoveCard(card));
+            const allPlayableCards = removableCards.concat(waste);
+            
+            // 킹(K) 카드가 있는지 확인
+            if (allPlayableCards.some(card => card && card.numericalValue === 13)) {
+                return true;
+            }
+            
+            // 합이 13이 되는 조합이 있는지 확인
+            for (let i = 0; i < allPlayableCards.length; i++) {
+                for (let j = i + 1; j < allPlayableCards.length; j++) {
+                    const card1 = allPlayableCards[i];
+                    const card2 = allPlayableCards[j];
+                    if (card1 && card2 && card1.numericalValue + card2.numericalValue === 13) {
+                        return true;
+                    }
+                }
+            }
+            
+            return false;
+        }
+
+        function checkGameOver() {
+            const pyramidCount = pyramid.flat().filter(card => card).length;
+            
+            console.log(`Checking game over: Pyramid left: ${pyramidCount}, Stock left: ${stock.length}, Redeals left: ${MAX_REDEALS - redealCount}, Score: ${score}`);
+            
+            // 점수가 -10점 이하로 떨어지면 게임 오버
+            if (score <= -10) {
+                statusMessage.textContent = '점수가 너무 낮아 게임 오버입니다.';
+                loseMessage.textContent = '점수가 -10점 아래로 떨어져서 게임이 종료되었습니다. 다시 플레이하시겠습니까?';
+                showModal('lose');
+                return true;
+            }
+
+            if (pyramidCount === 0) {
+                statusMessage.textContent = '모든 카드를 제거했습니다. 성공!';
+                showModal('win');
+                return true;
+            } 
+            
+            if (stock.length === 0 && redealCount >= MAX_REDEALS) {
+                if (!hasValidMoves()) {
+                    statusMessage.textContent = '더 이상 움직일 수 없습니다.';
+                    loseMessage.textContent = '더 이상 움직일 수 없습니다. 다시 플레이하시겠습니까?';
+                    showModal('lose');
+                    return true;
+                }
+            }
+
+            // 사용자 요청에 따라 '더 이상 제거할 카드가 없습니다' 메시지를 삭제합니다.
+            // 따라서, 게임 오버 조건이 아닌 경우에는 항상 메시지를 비웁니다.
+            statusMessage.textContent = '';
+            
+            return false;
+        }
+        
+        function showModal(type) {
+            if (type === 'win') {
+                finalScoreDisplay.textContent = score;
+                winModal.style.display = 'flex';
+            } else if (type === 'lose') {
+                loseModal.style.display = 'flex';
+            } else if (type === 'rule') {
+                ruleModal.style.display = 'flex';
+            }
+        }
+
+        function hideModal(type) {
+            if (type === 'win') {
+                winModal.style.display = 'none';
+            } else if (type === 'lose') {
+                loseModal.style.display = 'none';
+            } else if (type === 'rule') {
+                ruleModal.style.display = 'none';
+            }
+        }
+
+        function resetGame() {
+            hideModal('win');
+            hideModal('lose');
+            hideModal('rule');
+            
+            let isSolvable = false;
+            let attempts = 0;
+            const maxAttempts = 100; // 무한 루프를 방지하기 위해 시도 횟수를 제한합니다.
+            
+            // 해결 가능한 조합이 나올 때까지 게임을 계속 재설정합니다.
+            while (!isSolvable && attempts < maxAttempts) {
+                createDeck();
+                shuffleDeck();
+                dealCards();
+                if (hasValidMoves()) {
+                    isSolvable = true;
+                }
+                attempts++;
+            }
+
+            redealCount = 0;
+            score = 0;
+            renderCards();
+            selectedCards = [];
+            hintedCards = []; 
+            updateRedealInfo();
+            updateScore();
+            statusMessage.textContent = '';
+            
+            if (attempts === maxAttempts) {
+                console.error("Could not find a solvable game after many attempts.");
+            }
+        }
+
+        function updateRedealInfo() {
+            redealInfo.textContent = `다시 섞기 남은 횟수: ${MAX_REDEALS - redealCount}`;
+        }
+        
+        function updateScore() {
+            scoreDisplay.textContent = `점수: ${score}`;
+        }
+
+        function drawCard() {
+            const stockCardElement = document.getElementById('stock-card');
+            if (stock.length > 0) {
+                const card = stock.pop();
+                waste.push(card);
+                score -= 5;
+            } else if (redealCount < MAX_REDEALS) {
+                stock = waste.reverse();
+                waste = [];
+                redealCount++;
+                const card = stock.pop();
+                waste.push(card);
+                score -= 5;
+            }
+            stockCardElement.classList.remove('glow');
+            hintedCards = []; // 카드를 뽑으면 힌트 초기화
+            updateRedealInfo();
+            updateScore();
+            renderCards();
+            checkGameOver();
+        }
+        
+        function selectCard(cardElement) {
+            const cardValue = parseInt(cardElement.dataset.value);
+            const isWasteCard = cardElement.id === 'waste-card';
+            
+            hintedCards = []; // 사용자가 직접 카드를 선택하면 힌트 초기화
+            
+            // K 킹은 단독으로 제거 가능
+            if (cardValue === 13) {
+                removeCards([cardElement]);
+                return;
+            }
+
+            // 웨이스트 카드를 선택했을 때
+            if (isWasteCard) {
+                if (selectedCards.length === 0) {
+                    selectedCards.push(cardElement);
+                    cardElement.classList.add('highlighted');
+                } else if (selectedCards.length === 1) {
+                    const sum = parseInt(selectedCards[0].dataset.value) + cardValue;
+                    if (sum === 13) {
+                        removeCards(selectedCards.concat(cardElement));
+                    } else {
+                        selectedCards[0].classList.remove('highlighted');
+                        selectedCards = [];
+                        showModal('rule');
+                    }
+                }
+                return;
+            }
+
+            // 피라미드 카드를 선택했을 때
+            if (selectedCards.includes(cardElement)) {
+                cardElement.classList.remove('highlighted');
+                selectedCards = selectedCards.filter(c => c !== cardElement);
+                return;
+            }
+            
+            selectedCards.push(cardElement);
+            cardElement.classList.add('highlighted');
+            
+            if (selectedCards.length === 2) {
+                const sum = selectedCards.reduce((acc, card) => acc + parseInt(card.dataset.value), 0);
+                if (sum === 13) {
+                    removeCards(selectedCards);
+                } else {
+                    selectedCards.forEach(c => c.classList.remove('highlighted'));
+                    selectedCards = [];
+                    showModal('rule');
+                }
+            }
+        }
+
+        function removeCards(cardsToRemove) {
+            const removedPyramidRows = [];
+
+            cardsToRemove.forEach(cardElement => {
+                cardElement.classList.add('removed');
+            });
+            
+            setTimeout(() => {
+                cardsToRemove.forEach(cardElement => {
+                    const id = cardElement.id;
+                    if (id === 'waste-card') {
+                        waste.pop();
+                    } else if (id.includes('-')) {
+                        const [row, col] = id.split('-').map(Number);
+                        if (pyramid[row] && !isNaN(col)) {
+                            pyramid[row][col] = null;
+                            if (!removedPyramidRows.includes(row)) {
+                                removedPyramidRows.push(row);
+                            }
+                        }
+                    }
+                });
+                
+                // 카드 한 장당 10점씩 점수를 추가합니다.
+                score += cardsToRemove.length * 10;
+                
+                // 줄이 모두 제거되었는지 확인하고 보너스 점수 추가
+                removedPyramidRows.forEach(rowIndex => {
+                    const row = pyramid[rowIndex];
+                    if (row.every(card => card === null)) {
+                        score += 100;
+                    }
+                });
+                
+                selectedCards = [];
+                updateScore();
+                renderCards();
+                checkGameOver();
+            }, 500); // Wait for the transition to finish
+        }
+
+        // 힌트를 찾고 표시하는 함수 (힌트 카드를 저장함)
+        function showHint() {
+            // 모든 하이라이트 및 힌트 효과 제거
+            gameArea.querySelectorAll('.highlighted').forEach(el => el.classList.remove('highlighted'));
+            gameArea.querySelectorAll('.glow').forEach(el => el.classList.remove('glow'));
+            
+            const pyramidElements = gameArea.querySelectorAll('.card:not(.facedown):not(.removed)');
+            const wasteElement = document.getElementById('waste-card');
+            
+            const allElements = Array.from(pyramidElements);
+            if (wasteElement && waste.length > 0) {
+                allElements.push(wasteElement);
+            }
+
+            hintedCards = [];
+            let hintFound = false;
+            
+            // 1. 킹(K) 찾기
+            for (const el of allElements) {
+                if (parseInt(el.dataset.value) === 13) {
+                    el.classList.add('highlighted');
+                    hintedCards = [el];
+                    hintFound = true;
+                    break;
+                }
+            }
+
+            // 2. 합이 13이 되는 쌍 찾기
+            if (!hintFound) {
+                for (let i = 0; i < allElements.length; i++) {
+                    for (let j = i + 1; j < allElements.length; j++) {
+                        const card1 = allElements[i];
+                        const card2 = allElements[j];
+
+                        if (parseInt(card1.dataset.value) + parseInt(card2.dataset.value) === 13) {
+                            card1.classList.add('highlighted');
+                            card2.classList.add('highlighted');
+                            hintedCards = [card1, card2];
+                            hintFound = true;
+                            break;
+                        }
+                    }
+                    if (hintFound) break;
+                }
+            }
+
+            // 3. 제거할 카드가 없을 때 스톡 더미 빛나기
+            if (!hintFound) {
+                if (stock.length > 0 || redealCount < MAX_REDEALS) {
+                    const stockCardElement = document.getElementById('stock-card');
+                    stockCardElement.classList.add('glow');
+                    hintedCards = [stockCardElement];
+                    hintFound = true;
+                }
+            }
+            
+            return hintFound;
+        }
+        
+        // 힌트 카드를 자동으로 선택하여 제거하는 함수
+        function applyHint() {
+            if (hintedCards.length === 0) return;
+
+            // 스톡 카드를 힌트로 받은 경우
+            if (hintedCards.length === 1 && hintedCards[0].id === 'stock-card') {
+                drawCard();
+            } else {
+                // 킹 또는 두 카드의 합이 13인 경우
+                removeCards(hintedCards);
+            }
+            hintedCards = []; // 힌트 적용 후 초기화
+        }
+        
+        resetButton.addEventListener('click', () => {
+            hintedCards = []; // 다시 시작 시 힌트 초기화
+            resetGame();
+        });
+
+        hintButton.addEventListener('click', () => {
+            if (hintedCards.length > 0) {
+                applyHint();
+            } else {
+                const hintFound = showHint();
+                // 힌트를 찾지 못했고 게임 오버 조건도 충족된 경우
+                if (!hintFound && checkGameOver()) {
+                    // 게임 오버 모달이 자동으로 표시됨
+                }
+            }
+        });
+
+        modalNewGameButton.addEventListener('click', () => {
+            hintedCards = []; // 새 게임 시 힌트 초기화
+            resetGame();
+        });
+
+        modalRestartButton.addEventListener('click', () => {
+            hintedCards = [];
+            resetGame();
+        });
+        
+        gameArea.addEventListener('click', (e) => {
+            const cardElement = e.target.closest('.card');
+            if (!cardElement) return;
+            
+            // 사용자가 수동으로 카드를 클릭하면 힌트 초기화
+            hintedCards = [];
+            
+            // 스톡 카드를 클릭하면 카드를 뽑고 빛나는 효과 제거
+            if (cardElement.id === 'stock-card') {
+                drawCard();
+                cardElement.classList.remove('glow');
+            } else if (!cardElement.classList.contains('facedown')) {
+                // 뒤집힌 카드가 아니면 선택합니다.
+                selectCard(cardElement);
+            }
+        });
+        
+        modalOkButton.addEventListener('click', () => {
+            hideModal('rule');
+        });
+
+        window.onload = resetGame;
+    </script>
+</body>
+</html>
